@@ -4,7 +4,7 @@ package macos
 
 /*
 #cgo CFLAGS: -x objective-c -fobjc-arc -mmacosx-version-min=11.0
-#cgo LDFLAGS: -framework Cocoa -framework QuartzCore -framework CoreText -mmacosx-version-min=11.0
+#cgo LDFLAGS: -framework Cocoa -framework QuartzCore -framework CoreText
 #include <stdlib.h>
 #include <string.h>
 #import <Cocoa/Cocoa.h>
