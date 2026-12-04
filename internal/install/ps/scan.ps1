@@ -37,13 +37,15 @@ function J($o) {
   if ($null -eq $o) { return 'null' }
   return (ConvertTo-Json -InputObject $o -Depth 3 -Compress)
 }
+$policy = 'Unknown'
+try { $policy = [string](Get-ExecutionPolicy) } catch {}
 $ErrorActionPreference = 'Stop'
 try {
   $parts = @(
     ('"links":[' + ((@($links) | ForEach-Object { J $_ }) -join ',') + ']'),
     ('"startApps":[' + ((@($start) | ForEach-Object { J $_ }) -join ',') + ']'),
     ('"elevated":' + $(if ($elevated) { 'true' } else { 'false' })),
-    ('"executionPolicy":' + (J ([string](Get-ExecutionPolicy)))),
+    ('"executionPolicy":' + (J $policy)),
     ('"documents":' + (J ([string][Environment]::GetFolderPath('MyDocuments')))),
     ('"programs":' + (J ([string][Environment]::GetFolderPath('Programs')))),
     ('"desktop":' + (J ([string][Environment]::GetFolderPath('Desktop'))))

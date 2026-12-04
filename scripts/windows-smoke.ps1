@@ -54,7 +54,10 @@ $before | Out-File smoke\shortcuts-before.txt
 
 Write-Host "== install"
 .\smoke\asciilauncher.exe install
-if ($LASTEXITCODE) { Write-Host "install failed"; $fail = 1 }
+if ($LASTEXITCODE -or -not (Test-Path "$data\asciilauncher.exe")) {
+    Write-Host "install failed"
+    exit 1
+}
 & "$data\asciilauncher.exe" status
 Write-Host "-- patched shortcuts"
 Shortcuts | Where-Object { $_ -like '*asciilauncher*' } | Tee-Object smoke\shortcuts-patched.txt

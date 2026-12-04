@@ -124,12 +124,29 @@ func powershellOut(script string, args ...string) (string, error) {
 	}
 	cmd := exec.Command(ps, append([]string{"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", p}, args...)...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+	cmd.Env = windowsPowerShellEnv()
 	out, err := cmd.CombinedOutput()
 	text := strings.TrimSpace(string(out))
 	if err != nil {
 		return text, fmt.Errorf("powershell: %v: %s", err, text)
 	}
 	return text, nil
+}
+
+// windowsPowerShellEnv is our environment without PSModulePath: when the
+// launcher is started from PowerShell 7, that variable points Windows
+// PowerShell 5 at PowerShell 7's modules, which it cannot load
+// (Get-ExecutionPolicy, Get-StartApps... then fail). Without it, Windows
+// PowerShell rebuilds its own default.
+func windowsPowerShellEnv() []string {
+	var env []string
+	for _, e := range os.Environ() {
+		if len(e) > len("PSModulePath=") && strings.EqualFold(e[:len("PSModulePath=")], "PSModulePath=") {
+			continue
+		}
+		env = append(env, e)
+	}
+	return env
 }
 
 func readJSON(path string, v any) error {
