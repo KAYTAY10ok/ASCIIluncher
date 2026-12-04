@@ -400,8 +400,9 @@ func Install(cfg config.Config, opt Options) error {
 		return err
 	}
 	old := LoadState()
+	kept := map[string][]Edit{}
 	if !opt.DryRun {
-		restoreAllWindows(old, opt, sc.Elevated, false)
+		kept = restoreAllWindows(old, opt, sc.Elevated, false)
 		os.MkdirAll(dir, 0o755)
 		if !samePath(self, launcher) {
 			if err := copyFile(self, launcher); err != nil {
@@ -508,6 +509,16 @@ func Install(cfg config.Config, opt Options) error {
 			opt.logf("      raccourci %s\n", op.Path)
 		}
 	}
+	// all-users shortcuts still pointing at the launcher from a previous run
+	for id, edits := range kept {
+		a := st.Apps[id]
+		if a == nil {
+			a = old.Apps[id]
+			a = &AppState{ID: id, Name: a.Name, Target: a.Target}
+			st.Apps[id] = a
+		}
+		a.Edits = append(a.Edits, edits...)
+	}
 	res, err := applyPlan(userPlan)
 	if err != nil {
 		opt.logf("  ! %v\n", err)
@@ -544,8 +555,14 @@ func Install(cfg config.Config, opt Options) error {
 	return st.save()
 }
 
-func restoreAllWindows(st *State, opt Options, elevated, removeAll bool) {
+// restoreAllWindows puts the recorded shortcuts back. All-users shortcuts
+// need administrator rights: when they cannot be restored now (repair at
+// logon, UAC declined) they are returned so the new state keeps them.
+func restoreAllWindows(st *State, opt Options, elevated, removeAll bool) map[string][]Edit {
+	kept := map[string][]Edit{}
 	var user, common []planOp
+	commonOwner := map[string]Edit{}
+	commonID := map[string]string{}
 	for _, id := range st.sortedIDs() {
 		a := st.Apps[id]
 		for _, e := range a.Edits {
@@ -563,6 +580,8 @@ func restoreAllWindows(st *State, opt Options, elevated, removeAll bool) {
 			}
 			if e.Common && !elevated {
 				common = append(common, op)
+				commonOwner[e.Path] = e
+				commonID[e.Path] = id
 			} else {
 				user = append(user, op)
 			}
@@ -572,9 +591,22 @@ func restoreAllWindows(st *State, opt Options, elevated, removeAll bool) {
 		}
 	}
 	applyPlan(user)
+	restored := map[string]bool{}
 	if len(common) > 0 && !opt.NoElevate && st.LauncherW != "" && exists(st.LauncherW) {
-		if _, err := applyPlanElevated(common, st.LauncherW); err != nil {
+		res, err := applyPlanElevated(common, st.LauncherW)
+		if err != nil {
 			opt.logf("  ! raccourcis communs non restaurés: %v\n", err)
+		}
+		for i, r := range res {
+			if r.OK && i < len(common) {
+				restored[common[i].Path] = true
+			}
+		}
+	}
+	for _, op := range common {
+		if !restored[op.Path] {
+			id := commonID[op.Path]
+			kept[id] = append(kept[id], commonOwner[op.Path])
 		}
 	}
 	if removeAll {
@@ -588,6 +620,7 @@ func restoreAllWindows(st *State, opt Options, elevated, removeAll bool) {
 			}
 		}
 	}
+	return kept
 }
 
 const (

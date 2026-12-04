@@ -311,11 +311,32 @@ func Install(cfg config.Config, opt Options) error {
 		return nil
 	}
 	st.RcFiles = addPathToShells(opt)
+	if p, err := writeAutostart(launcher); err == nil {
+		st.Extra = append(st.Extra, Edit{Path: p, Created: true})
+	}
 	if p, err := config.WriteDefault(); err == nil {
 		opt.logf("\nConfiguration : %s\n", p)
 	}
 	refreshMenus(userDir)
 	return st.save()
+}
+
+// writeAutostart re-applies the launchers at each login, so apps installed
+// or updated later are picked up without the user doing anything.
+func writeAutostart(launcher string) (string, error) {
+	base := os.Getenv("XDG_CONFIG_HOME")
+	if base == "" {
+		base = filepath.Join(home(), ".config")
+	}
+	p := filepath.Join(base, "autostart", "asciilauncher-repair.desktop")
+	body := "[Desktop Entry]\nType=Application\nName=ASCII Launcher (repair)\n" +
+		"Comment=Re-applies the ASCII launch animation to newly installed or updated apps\n" +
+		"Exec=" + quoteExecArg(launcher) + " repair --quiet\n" +
+		"NoDisplay=true\nTerminal=false\nX-GNOME-Autostart-enabled=true\nX-ASCIILauncher=true\n"
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		return "", err
+	}
+	return p, os.WriteFile(p, []byte(body), 0o644)
 }
 
 func shQuote(s string) string {
@@ -421,6 +442,11 @@ func restoreAll(st *State, opt Options, removeShell bool) {
 		}
 	}
 	if removeShell {
+		for _, e := range st.Extra {
+			if e.Created {
+				os.Remove(e.Path)
+			}
+		}
 		for _, f := range st.RcFiles {
 			if strings.HasSuffix(f, "asciilauncher.fish") {
 				os.Remove(f)

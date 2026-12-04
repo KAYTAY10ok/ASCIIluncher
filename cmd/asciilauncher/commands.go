@@ -5,7 +5,6 @@ import (
 	"flag"
 	"fmt"
 	"image"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -65,21 +64,14 @@ func cmdOpen(args []string) int {
 		return 2
 	}
 	id := strings.ToLower(args[0])
-	fs := flag.NewFlagSet("open", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	exe := fs.String("exe", "", "program to start")
-	args64 := fs.String("args64", "", "original shortcut arguments (base64url)")
-	aumid := fs.String("aumid", "", "Store app id")
-	cmdName := fs.String("cmd", "", "console command to resolve in PATH")
-	argv := fs.Bool("argv", false, "arguments are the full command line")
-	cwd := fs.String("cwd", "", "working directory")
-	noAnim := fs.Bool("no-anim", false, "no animation")
-	gui := fs.Bool("gui", false, "force the window mode")
-	if err := fs.Parse(args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+	o, err := parseOpen(args[1:])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "asciilauncher:", err)
 		return 2
 	}
-	extra := fs.Args()
+	exe, args64, aumid, cmdName, cwd := &o.exe, &o.args64, &o.aumid, &o.cmd, &o.cwd
+	argv, noAnim, gui := &o.argv, &o.noAnim, &o.gui
+	extra := o.extra
 	app := appFor(id)
 	cfg := config.Load()
 
@@ -181,6 +173,47 @@ func cmdOpen(args []string) int {
 		time.Sleep(delay)
 	}
 	return 0
+}
+
+type openFlags struct {
+	exe, args64, aumid, cmd, cwd string
+	argv, noAnim, gui            bool
+	extra                        []string
+}
+
+// parseOpen reads the launcher's own options and stops at "--" or at the
+// first argument it does not know: everything after belongs to the app.
+// (PowerShell may drop "--" when calling an .exe, so it is optional.)
+func parseOpen(args []string) (openFlags, error) {
+	var o openFlags
+	str := map[string]*string{"--exe": &o.exe, "--args64": &o.args64, "--aumid": &o.aumid, "--cmd": &o.cmd, "--cwd": &o.cwd}
+	boolean := map[string]*bool{"--argv": &o.argv, "--no-anim": &o.noAnim, "--gui": &o.gui}
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if a == "--" {
+			o.extra = args[i+1:]
+			return o, nil
+		}
+		name, val, hasVal := strings.Cut(a, "=")
+		if p, ok := str[name]; ok {
+			if !hasVal {
+				if i+1 >= len(args) {
+					return o, fmt.Errorf("%s attend une valeur", name)
+				}
+				i++
+				val = args[i]
+			}
+			*p = val
+			continue
+		}
+		if p, ok := boolean[a]; ok {
+			*p = true
+			continue
+		}
+		o.extra = args[i:]
+		return o, nil
+	}
+	return o, nil
 }
 
 func startOnly(t launch.Target) int {
@@ -361,6 +394,7 @@ func cmdList() int {
 
 func cmdStatus() int {
 	install.Status(os.Stdout)
+	fmt.Printf("\nConfiguration : %s\n", configPath())
 	return 0
 }
 

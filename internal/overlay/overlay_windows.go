@@ -10,8 +10,6 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
-
-	"github.com/KAYTAY10ok/ASCIIluncher/internal/render"
 )
 
 var (
@@ -147,14 +145,6 @@ const (
 	idcArrow        = 32512
 )
 
-// Glyph atlas: every printable ASCII character rasterised once, as
-// coverage masks, then composited by hand each frame (fast, and GDI never
-// touches the alpha channel of the window bitmap).
-type atlas struct {
-	cw, ch int
-	glyphs [128][]uint8
-}
-
 var clicked bool
 
 func wndProc(hwnd windows.Handle, m uint32, wp, lp uintptr) uintptr {
@@ -246,7 +236,7 @@ func dibSection(dc uintptr, w, h int) (uintptr, []uint32, error) {
 	return bmp, unsafe.Slice((*uint32)(bits), w*h), nil
 }
 
-func buildAtlas(dc, font uintptr, cw, ch int) (*atlas, error) {
+func buildAtlas(dc, font uintptr, cw, ch int) (*Atlas, error) {
 	n := 95
 	w, h := cw*n, ch
 	bmp, px, err := dibSection(dc, w, h)
@@ -266,7 +256,7 @@ func buildAtlas(dc, font uintptr, cw, ch int) (*atlas, error) {
 		pTextOutW.Call(dc, uintptr(i*cw), 0, uintptr(unsafe.Pointer(c)), 1)
 	}
 	pGdiFlush.Call()
-	a := &atlas{cw: cw, ch: ch}
+	a := &Atlas{CW: cw, CH: ch}
 	for i := 0; i < n; i++ {
 		g := make([]uint8, cw*ch)
 		any := false
@@ -286,7 +276,7 @@ func buildAtlas(dc, font uintptr, cw, ch int) (*atlas, error) {
 			}
 		}
 		if any {
-			a.glyphs[32+i] = g
+			a.Glyphs[32+i] = g
 		}
 	}
 	pSelectObject.Call(dc, oldF)
@@ -332,8 +322,7 @@ func Play(opt Options, build Builder) error {
 	if width <= 0.2 || width > 1 {
 		width = 0.62
 	}
-	pad := int(math.Round(18 * scale))
-	shadow := int(math.Round(22 * scale))
+	pad, shadow := Margins(scale)
 	maxW := (int(float64(ww)*width) - 2*pad) / cols
 	maxH := (int(float64(wh)*0.86) - 2*pad - 2*shadow) / rows
 	font, cw, ch, err := pickFont(memDC, []string{opt.Font, "Cascadia Mono", "Cascadia Code", "Consolas", "Lucida Console"}, maxW, maxH)
@@ -378,7 +367,7 @@ func Play(opt Options, build Builder) error {
 	oldB, _, _ := pSelectObject.Call(memDC, bmp)
 	defer pSelectObject.Call(memDC, oldB)
 
-	base := background(W, H, pad, shadow, scale, opt.BG, opt.Alpha)
+	base := Background(W, H, shadow, scale, opt.BG, opt.Alpha)
 	fps := opt.FPS
 	if fps <= 0 {
 		fps = 60
@@ -406,7 +395,7 @@ func Play(opt Options, build Builder) error {
 		}
 		f := scene.Frame(st)
 		copy(px, base)
-		draw(px, W, H, f, at, shadow+pad)
+		Draw(px, W, H, f, at, shadow+pad)
 		bl := blendFunction{SourceConstantAlpha: uint8(math.Round(255 * clamp(f.Opacity))), AlphaFormat: acSrcAlpha}
 		pUpdateLayeredWindow.Call(hwnd, screenDC, uintptr(unsafe.Pointer(&dst)), uintptr(unsafe.Pointer(&sz)),
 			memDC, uintptr(unsafe.Pointer(&src)), 0, uintptr(unsafe.Pointer(&bl)), ulwAlpha)
@@ -427,120 +416,4 @@ func Play(opt Options, build Builder) error {
 		time.Sleep(time.Until(next))
 	}
 	return nil
-}
-
-func clamp(v float64) float64 { return math.Max(0, math.Min(1, v)) }
-
-// background pre-computes the panel: a rounded rectangle (anti-aliased
-// corners) of the background colour at the chosen opacity, a hairline rim
-// like native Windows 11 windows, and a soft shadow underneath. Pixels are
-// premultiplied BGRA, as UpdateLayeredWindow expects.
-func background(W, H, pad, shadow int, scale float64, bg render.RGB, alpha float64) []uint32 {
-	if alpha <= 0 || alpha > 1 {
-		alpha = 0.9
-	}
-	out := make([]uint32, W*H)
-	radius := 12 * scale
-	x0, y0 := float64(shadow), float64(shadow)
-	x1, y1 := float64(W-shadow), float64(H-shadow)
-	sdf := func(px, py float64) float64 {
-		qx := math.Max(x0+radius-px, px-(x1-radius))
-		qy := math.Max(y0+radius-py, py-(y1-radius))
-		return math.Hypot(math.Max(qx, 0), math.Max(qy, 0)) + math.Min(math.Max(qx, qy), 0) - radius
-	}
-	sigma := float64(shadow) * 0.45
-	offY := 4 * scale
-	br, bgc, bb := float64(bg.R)/255, float64(bg.G)/255, float64(bg.B)/255
-	for y := 0; y < H; y++ {
-		for x := 0; x < W; x++ {
-			px, py := float64(x)+0.5, float64(y)+0.5
-			d := sdf(px, py)
-			// panel
-			cov := clamp(0.5 - d)
-			r, g, b, a := br, bgc, bb, alpha*cov
-			if d > -1.5*scale && cov > 0 {
-				rim := 0.14 + 0.12*(1-py/float64(H)) // brighter towards the top
-				r, g, b = mix(r, 1, rim), mix(g, 1, rim), mix(b, 1, rim)
-				a = math.Max(a, (0.5+0.5*alpha)*cov)
-			}
-			// shadow under it
-			ds := math.Max(0, sdf(px, py-offY))
-			sh := 0.42 * math.Exp(-ds*ds/(2*sigma*sigma))
-			if d < 0 {
-				sh = 0
-			}
-			outA := a + sh*(1-a)
-			if outA > 0 {
-				r, g, b = r*a/outA, g*a/outA, b*a/outA
-			}
-			out[y*W+x] = premul(r, g, b, outA)
-		}
-	}
-	return out
-}
-
-func mix(a, b, t float64) float64 { return a + (b-a)*t }
-
-func premul(r, g, b, a float64) uint32 {
-	A := uint32(math.Round(clamp(a) * 255))
-	R := uint32(math.Round(clamp(r*a) * 255))
-	G := uint32(math.Round(clamp(g*a) * 255))
-	B := uint32(math.Round(clamp(b*a) * 255))
-	return A<<24 | R<<16 | G<<8 | B
-}
-
-// draw composites every layer's glyphs over the panel, at sub-cell pixel
-// positions (that is what makes the hands glide smoothly here).
-func draw(px []uint32, W, H int, f *render.Frame, at *atlas, origin int) {
-	for _, l := range f.Layers {
-		g := l.Grid
-		lx := origin + int(math.Round(l.X*float64(at.cw)))
-		ly := origin + int(math.Round(l.Y*float64(at.ch)))
-		for cy := 0; cy < g.H; cy++ {
-			oy := ly + cy*at.ch
-			if oy+at.ch <= origin || oy >= H-origin {
-				continue
-			}
-			for cx := 0; cx < g.W; cx++ {
-				c := g.Cells[cy*g.W+cx]
-				if c.Ch < 32 || c.Ch > 126 {
-					continue
-				}
-				gl := at.glyphs[c.Ch]
-				if gl == nil {
-					continue
-				}
-				ox := lx + cx*at.cw
-				if ox+at.cw <= origin || ox >= W-origin {
-					continue
-				}
-				fr, fg, fb := uint32(c.FG.R), uint32(c.FG.G), uint32(c.FG.B)
-				for y := 0; y < at.ch; y++ {
-					py := oy + y
-					if py < origin || py >= H-origin {
-						continue
-					}
-					row := py * W
-					for x := 0; x < at.cw; x++ {
-						cov := uint32(gl[y*at.cw+x])
-						if cov == 0 {
-							continue
-						}
-						pxX := ox + x
-						if pxX < origin || pxX >= W-origin {
-							continue
-						}
-						d := px[row+pxX]
-						inv := 255 - cov
-						da, dr, dg, db := d>>24, (d>>16)&255, (d>>8)&255, d&255
-						na := cov + da*inv/255
-						nr := (fr*cov + dr*inv) / 255
-						ng := (fg*cov + dg*inv) / 255
-						nb := (fb*cov + db*inv) / 255
-						px[row+pxX] = na<<24 | nr<<16 | ng<<8 | nb
-					}
-				}
-			}
-		}
-	}
 }

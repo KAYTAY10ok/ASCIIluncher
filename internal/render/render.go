@@ -149,6 +149,26 @@ func (g *Grid) Blit(src *Grid, ox, oy int) {
 type Layer struct {
 	Grid *Grid
 	X, Y float64
+	// EdgeFade, when > 0, dims the layer over that many cells next to the
+	// canvas' left and right edges, so things entering from outside (the
+	// arms) emerge from the dark instead of being cut off.
+	EdgeFade float64
+}
+
+// EdgeFactor is the brightness multiplier at horizontal position x (in
+// cells, may be fractional) of a canvas w cells wide.
+func EdgeFactor(x float64, w int, fade float64) float64 {
+	if fade <= 0 {
+		return 1
+	}
+	d := math.Min(x, float64(w)-x) / fade
+	if d >= 1 {
+		return 1
+	}
+	if d <= 0 {
+		return 0
+	}
+	return d * d * (3 - 2*d)
 }
 
 // Frame is everything needed to draw one moment of the animation.
@@ -162,7 +182,33 @@ type Frame struct {
 func (f *Frame) Flatten(dst *Grid) {
 	dst.Clear()
 	for _, l := range f.Layers {
-		dst.Blit(l.Grid, int(math.Round(l.X)), int(math.Round(l.Y)))
+		ox, oy := int(math.Round(l.X)), int(math.Round(l.Y))
+		if l.EdgeFade <= 0 {
+			dst.Blit(l.Grid, ox, oy)
+			continue
+		}
+		for y := 0; y < l.Grid.H; y++ {
+			gy := y + oy
+			if gy < 0 || gy >= dst.H {
+				continue
+			}
+			for x := 0; x < l.Grid.W; x++ {
+				gx := x + ox
+				if gx < 0 || gx >= dst.W {
+					continue
+				}
+				c := l.Grid.Cells[y*l.Grid.W+x]
+				if c.Ch == 0 {
+					continue
+				}
+				k := EdgeFactor(float64(gx)+0.5, dst.W, l.EdgeFade)
+				if k < 0.12 {
+					continue
+				}
+				c.FG = c.FG.Scale(k)
+				dst.Cells[gy*dst.W+gx] = c
+			}
+		}
 	}
 }
 

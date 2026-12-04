@@ -270,8 +270,9 @@ func (s *Scene) Frame(t time.Duration) *render.Frame {
 }
 
 func (s *Scene) handLayer(sp *art.Sprite, x, y float64) render.Layer {
+	fade := math.Max(4, float64(s.W)*0.06)
 	if s.opt.Subcell {
-		return render.Layer{Grid: sp.Phases[0], X: x, Y: math.Round(y)}
+		return render.Layer{Grid: sp.Phases[0], X: x, Y: math.Round(y), EdgeFade: fade}
 	}
 	base := math.Floor(x)
 	frac := x - base
@@ -280,7 +281,7 @@ func (s *Scene) handLayer(sp *art.Sprite, x, y float64) render.Layer {
 		p = 0
 		base++
 	}
-	return render.Layer{Grid: sp.Phases[p], X: base, Y: math.Round(y)}
+	return render.Layer{Grid: sp.Phases[p], X: base, Y: math.Round(y), EdgeFade: fade}
 }
 
 // dissolve breaks the frame into dust: every character gets a random
