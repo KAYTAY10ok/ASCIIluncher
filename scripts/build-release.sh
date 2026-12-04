@@ -37,11 +37,11 @@ irm https://github.com/KAYTAY10ok/ASCIIluncher/releases/latest/download/install.
 \`\`\`
 ou téléchargez \`asciilauncher-windows-amd64.zip\`, décompressez et double-cliquez \`Installer.cmd\`.
 
-**Linux** :
+**macOS et Linux** (Terminal) :
 \`\`\`bash
 curl -fsSL https://github.com/KAYTAY10ok/ASCIIluncher/releases/latest/download/install.sh | bash
 \`\`\`
 
-L'installateur détecte Claude, ChatGPT, Visual Studio Code, Visual Studio, Brave, Helium et les principaux navigateurs, puis branche l'animation sur leurs raccourcis, leurs entrées de menu et leurs commandes console. \`asciilauncher uninstall\` remet tout comme avant.
+L'installateur détecte Claude, ChatGPT, Visual Studio Code, Visual Studio, Brave, Helium et les principaux navigateurs, puis branche l'animation sur leurs raccourcis, leurs entrées de menu et leurs commandes console (sur macOS, un petit agent d'arrière-plan la joue à chaque ouverture, depuis le Dock, le Launchpad, le Finder ou Spotlight). \`asciilauncher uninstall\` remet tout comme avant.
 NOTES
 ls -la dist

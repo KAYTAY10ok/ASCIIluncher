@@ -9,10 +9,12 @@ package main
 import (
 	"encoding/binary"
 	"flag"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/KAYTAY10ok/ASCIIluncher/internal/anim"
@@ -28,6 +30,7 @@ func main() {
 	cols := flag.Int("cols", 200, "")
 	rows := flag.Int("rows", 54, "")
 	out := flag.String("out", "frame.png", "")
+	seq := flag.Int("seq", 0, "if > 0, write the whole animation at this frame rate as out-0000.png, out-0001.png...")
 	flag.Parse()
 
 	data, err := os.ReadFile(*atlasPath)
@@ -49,11 +52,34 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
+	if *seq > 0 {
+		base := strings.TrimSuffix(*out, ".png")
+		n := int(sc.Duration().Seconds()*float64(*seq)) + 1
+		for i := 0; i < n; i++ {
+			d := time.Duration(float64(i) / float64(*seq) * float64(time.Second))
+			save(fmt.Sprintf("%s-%04d.png", base, i), compose(sc, at, *cols, *rows, d))
+		}
+		return
+	}
+	save(*out, compose(sc, at, *cols, *rows, time.Duration(*t*float64(time.Second))))
+}
+
+func save(path string, img image.Image) {
+	fo, err := os.Create(path)
+	if err != nil {
+		panic(err)
+	}
+	png.Encode(fo, img)
+	fo.Close()
+}
+
+func compose(sc *anim.Scene, at *overlay.Atlas, cols, rows int, t time.Duration) *image.RGBA {
+	cw, ch := at.CW, at.CH
 	scale := 1.0
 	pad, shadow := overlay.Margins(scale)
-	W, H := *cols*cw+2*pad+2*shadow, *rows*ch+2*pad+2*shadow
+	W, H := cols*cw+2*pad+2*shadow, rows*ch+2*pad+2*shadow
 	px := overlay.Background(W, H, shadow, scale, render.Hex("#09090b"), 0.9)
-	f := sc.Frame(time.Duration(*t * float64(time.Second)))
+	f := sc.Frame(t)
 	overlay.Draw(px, W, H, f, at, shadow+pad)
 
 	// composite over a colourful "desktop" to judge transparency
@@ -81,7 +107,5 @@ func main() {
 				uint8(sr + float64(d.R)*(1-a)), uint8(sg + float64(d.G)*(1-a)), uint8(sb + float64(d.B)*(1-a)), 255})
 		}
 	}
-	fo, _ := os.Create(*out)
-	png.Encode(fo, img)
-	fo.Close()
+	return img
 }

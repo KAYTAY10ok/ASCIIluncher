@@ -1,5 +1,5 @@
 // Package apps lists the applications the launcher knows how to find, and
-// how to recognise them on Windows and Linux.
+// how to recognise them on Windows, Linux and macOS.
 package apps
 
 import (
@@ -15,6 +15,7 @@ type App struct {
 
 	Win   Win
 	Linux Linux
+	Mac   Mac
 
 	// PassFlags are arguments that mean "this is a command-line call, not
 	// a launch" (version, help, waiting for a file...). With any of them the
@@ -41,6 +42,13 @@ type Linux struct {
 	Commands   []string // console names to provide
 }
 
+// Mac tells how to recognise the app on macOS.
+type Mac struct {
+	BundleIDs []string // CFBundleIdentifier values
+	NameRe    string   // matches the bundle's display name (fallback)
+	Commands  []string // console names to provide
+}
+
 var chromiumPass = []string{"--version", "-version", "--help", "-h", "--headless", "--dump-dom",
 	"--print-to-pdf", "--screenshot", "--remote-debugging-port", "--list-extensions"}
 
@@ -59,6 +67,11 @@ var Catalog = []App{
 			NameRe:     `^Claude( Desktop)?$`, ExecRe: `^claude-desktop$`,
 			Commands: []string{"claude-desktop"},
 		},
+		Mac: Mac{
+			BundleIDs: []string{"com.anthropic.claudefordesktop"},
+			NameRe:    `^Claude$`,
+			Commands:  []string{"claude-desktop"},
+		},
 		PassFlags: []string{"--version", "--help"},
 	},
 	{
@@ -73,6 +86,11 @@ var Catalog = []App{
 			DesktopIDs: []string{"chatgpt", "chatgpt-desktop", "ChatGPT", "com.openai.chatgpt"},
 			NameRe:     `^ChatGPT( Desktop)?$`, ExecRe: `^chatgpt(-desktop)?$`,
 			Commands: []string{"chatgpt"},
+		},
+		Mac: Mac{
+			BundleIDs: []string{"com.openai.chat"},
+			NameRe:    `^ChatGPT$`,
+			Commands:  []string{"chatgpt"},
 		},
 		PassFlags: []string{"--version", "--help"},
 	},
@@ -89,6 +107,11 @@ var Catalog = []App{
 			NameRe:     `^Visual Studio Code$`, ExecRe: `^code$`,
 			Commands: []string{"code"},
 		},
+		Mac: Mac{
+			BundleIDs: []string{"com.microsoft.VSCode"},
+			NameRe:    `^(Visual Studio )?Code$`,
+			Commands:  []string{"code"},
+		},
 		PassFlags: []string{"--version", "-v", "--help", "-h", "--wait", "-w", "--status", "-s",
 			"--list-extensions", "--install-extension", "--uninstall-extension", "--update-extensions",
 			"--show-versions", "--locate-shell-integration-path", "--telemetry", "--diff", "-d",
@@ -100,6 +123,11 @@ var Catalog = []App{
 			VSWhere:  true,
 			TargetRe: `\\common7\\ide\\devenv\.exe$`,
 			Commands: []string{"devenv", "visualstudio"},
+		},
+		Mac: Mac{
+			BundleIDs: []string{"com.microsoft.visual-studio"},
+			NameRe:    `^Visual Studio( for Mac)?$`,
+			Commands:  []string{"visualstudio"},
 		},
 		PassFlags: []string{"/build", "/rebuild", "/clean", "/deploy", "/upgrade", "/resetsettings",
 			"/setup", "/updateconfiguration", "/?", "/help", "/project", "/projectconfig", "/out", "/command", "/safemode"},
@@ -119,6 +147,11 @@ var Catalog = []App{
 			NameRe:     `^Brave( Web Browser)?$`, ExecRe: `^brave(-browser)?(-stable)?$`,
 			Commands: []string{"brave", "brave-browser", "brave-browser-stable"},
 		},
+		Mac: Mac{
+			BundleIDs: []string{"com.brave.Browser", "com.brave.Browser.beta", "com.brave.Browser.nightly"},
+			NameRe:    `^Brave Browser( Beta| Nightly)?$`,
+			Commands:  []string{"brave"},
+		},
 		PassFlags: chromiumPass,
 	},
 	{
@@ -134,6 +167,11 @@ var Catalog = []App{
 			DesktopIDs: []string{"helium", "helium-browser", "net.imput.helium", "helium-bin"},
 			NameRe:     `^Helium( Browser)?$`, ExecRe: `^helium(-browser)?$|helium.*\.appimage$`,
 			Commands: []string{"helium"},
+		},
+		Mac: Mac{
+			BundleIDs: []string{"net.imput.helium"},
+			NameRe:    `^Helium$`,
+			Commands:  []string{"helium"},
 		},
 		PassFlags: chromiumPass,
 	},
@@ -151,6 +189,11 @@ var Catalog = []App{
 			NameRe:     `^Google Chrome$`, ExecRe: `^google-chrome(-stable)?$`,
 			Commands: []string{"google-chrome", "google-chrome-stable", "chrome"},
 		},
+		Mac: Mac{
+			BundleIDs: []string{"com.google.Chrome", "com.google.Chrome.beta", "com.google.Chrome.dev", "com.google.Chrome.canary"},
+			NameRe:    `^Google Chrome( Beta| Dev| Canary)?$`,
+			Commands:  []string{"chrome", "google-chrome"},
+		},
 		PassFlags: chromiumPass,
 	},
 	{
@@ -163,6 +206,11 @@ var Catalog = []App{
 			DesktopIDs: []string{"chromium", "chromium-browser", "org.chromium.Chromium", "chromium_chromium"},
 			NameRe:     `^Chromium( Web Browser)?$`, ExecRe: `^chromium(-browser)?$`,
 			Commands: []string{"chromium", "chromium-browser"},
+		},
+		Mac: Mac{
+			BundleIDs: []string{"org.chromium.Chromium"},
+			NameRe:    `^Chromium$`,
+			Commands:  []string{"chromium"},
 		},
 		PassFlags: chromiumPass,
 	},
@@ -179,6 +227,11 @@ var Catalog = []App{
 			NameRe:     `^Microsoft Edge$`, ExecRe: `^microsoft-edge(-stable)?$`,
 			Commands: []string{"microsoft-edge", "microsoft-edge-stable"},
 		},
+		Mac: Mac{
+			BundleIDs: []string{"com.microsoft.edgemac", "com.microsoft.edgemac.Beta", "com.microsoft.edgemac.Dev"},
+			NameRe:    `^Microsoft Edge( Beta| Dev| Canary)?$`,
+			Commands:  []string{"msedge", "microsoft-edge"},
+		},
 		PassFlags: chromiumPass,
 	},
 	{
@@ -194,6 +247,11 @@ var Catalog = []App{
 			NameRe:     `^(Mozilla )?Firefox( Web Browser| ESR)?$`, ExecRe: `^firefox(-esr)?$`,
 			Commands: []string{"firefox"},
 		},
+		Mac: Mac{
+			BundleIDs: []string{"org.mozilla.firefox", "org.mozilla.firefoxdeveloperedition", "org.mozilla.nightly"},
+			NameRe:    `^Firefox( Developer Edition| Nightly)?$`,
+			Commands:  []string{"firefox"},
+		},
 		PassFlags: []string{"--version", "-v", "--help", "-h", "--headless", "--screenshot", "-screenshot", "--search", "-ProfileManager", "-P"},
 	},
 	{
@@ -208,6 +266,11 @@ var Catalog = []App{
 			NameRe:     `^Opera$`, ExecRe: `^opera$`,
 			Commands: []string{"opera"},
 		},
+		Mac: Mac{
+			BundleIDs: []string{"com.operasoftware.Opera"},
+			NameRe:    `^Opera$`,
+			Commands:  []string{"opera"},
+		},
 		PassFlags: chromiumPass,
 	},
 	{
@@ -215,6 +278,11 @@ var Catalog = []App{
 		Win: Win{
 			Exes:     []string{`%LOCALAPPDATA%\Programs\Opera GX\launcher.exe`},
 			TargetRe: `\\opera gx\\(launcher|opera)\.exe$`,
+		},
+		Mac: Mac{
+			BundleIDs: []string{"com.operasoftware.OperaGX"},
+			NameRe:    `^Opera GX$`,
+			Commands:  []string{"operagx"},
 		},
 		PassFlags: chromiumPass,
 	},
@@ -230,6 +298,11 @@ var Catalog = []App{
 			NameRe:     `^Vivaldi$`, ExecRe: `^vivaldi(-stable)?$`,
 			Commands: []string{"vivaldi", "vivaldi-stable"},
 		},
+		Mac: Mac{
+			BundleIDs: []string{"com.vivaldi.Vivaldi"},
+			NameRe:    `^Vivaldi$`,
+			Commands:  []string{"vivaldi"},
+		},
 		PassFlags: chromiumPass,
 	},
 	{
@@ -244,11 +317,20 @@ var Catalog = []App{
 			NameRe:     `^Zen( Browser)?$`, ExecRe: `^zen(-browser)?$|^zen-bin$`,
 			Commands: []string{"zen", "zen-browser"},
 		},
+		Mac: Mac{
+			BundleIDs: []string{"app.zen-browser.zen"},
+			NameRe:    `^Zen( Browser)?$`,
+			Commands:  []string{"zen"},
+		},
 		PassFlags: []string{"--version", "-v", "--help", "-h", "--headless", "--screenshot"},
 	},
 	{
 		ID: "arc", Name: "Arc", Logo: "arc",
 		Win: Win{StartName: `^Arc$`, LnkName: `^Arc$`},
+		Mac: Mac{
+			BundleIDs: []string{"company.thebrowser.Browser"},
+			NameRe:    `^Arc$`,
+		},
 	},
 	{
 		ID: "librewolf", Name: "LibreWolf", Logo: "librewolf",
@@ -261,6 +343,11 @@ var Catalog = []App{
 			DesktopIDs: []string{"librewolf", "io.gitlab.librewolf-community"},
 			NameRe:     `^LibreWolf$`, ExecRe: `^librewolf$`,
 			Commands: []string{"librewolf"},
+		},
+		Mac: Mac{
+			BundleIDs: []string{"org.mozilla.librewolf", "io.gitlab.librewolf-community"},
+			NameRe:    `^LibreWolf$`,
+			Commands:  []string{"librewolf"},
 		},
 		PassFlags: []string{"--version", "-v", "--help", "-h", "--headless"},
 	},
@@ -301,4 +388,25 @@ func (a *App) IsPassthrough(args []string) bool {
 		}
 	}
 	return false
+}
+
+// MatchMac finds the catalog entry of a macOS application from its bundle
+// identifier, or failing that its display name.
+func MatchMac(bundleID, name string) *App {
+	for i := range Catalog {
+		for _, id := range Catalog[i].Mac.BundleIDs {
+			if bundleID != "" && strings.EqualFold(id, bundleID) {
+				return &Catalog[i]
+			}
+		}
+	}
+	if strings.Contains(strings.ToLower(bundleID), "helper") {
+		return nil // Electron/Chromium helper processes are not the app
+	}
+	for i := range Catalog {
+		if Match(Catalog[i].Mac.NameRe, name) {
+			return &Catalog[i]
+		}
+	}
+	return nil
 }

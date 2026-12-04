@@ -31,7 +31,7 @@ type Config struct {
 	Cols       int     `json:"cols,omitempty"`       // canvas size in characters for windows the launcher opens (default 200)
 	Rows       int     `json:"rows,omitempty"`       // (default 54)
 	Width      float64 `json:"width,omitempty"`      // overlay width as a fraction of the screen (default 0.62)
-	Font       string  `json:"font,omitempty"`       // overlay font (default "Cascadia Mono", then Consolas)
+	Font       string  `json:"font,omitempty"`       // overlay font (Windows: Cascadia Mono, then Consolas; macOS: SF Mono, then Menlo)
 	FontSize   float64 `json:"font_size,omitempty"`  // Linux terminal font size in points (default 7.5)
 
 	LaunchDelayMs int `json:"launch_delay_ms,omitempty"` // start the app this long after the animation starts (default 0)
@@ -53,6 +53,9 @@ func Dir() string {
 		}
 		return filepath.Join(base, "ASCIILauncher")
 	}
+	if runtime.GOOS == "darwin" {
+		return filepath.Join(home(), "Library", "Application Support", "ASCIILauncher")
+	}
 	base := os.Getenv("XDG_DATA_HOME")
 	if base == "" {
 		base = filepath.Join(home(), ".local", "share")
@@ -65,7 +68,7 @@ func ConfigPath() string {
 	if v := os.Getenv("ASCIILAUNCHER_CONFIG"); v != "" {
 		return v
 	}
-	if runtime.GOOS == "windows" {
+	if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
 		return filepath.Join(Dir(), "config.json")
 	}
 	base := os.Getenv("XDG_CONFIG_HOME")

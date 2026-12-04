@@ -51,6 +51,8 @@ func main() {
 		code = cmdList()
 	case "status":
 		code = cmdStatus()
+	case "watch":
+		code = cmdWatch(rest)
 	case "apply-plan":
 		code = cmdApplyPlan(rest)
 	case "version", "--version", "-v":

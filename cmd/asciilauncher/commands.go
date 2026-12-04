@@ -7,6 +7,7 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -140,6 +141,9 @@ func cmdOpen(args []string) int {
 		return startOnly(t)
 	}
 
+	if runtime.GOOS == "darwin" {
+		writeClaim(app.ID) // the background watcher must not animate this launch again
+	}
 	delay := time.Duration(cfg.LaunchDelayMs) * time.Millisecond
 	pid := 0
 	var startErr error

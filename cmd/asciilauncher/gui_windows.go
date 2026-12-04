@@ -16,11 +16,9 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/KAYTAY10ok/ASCIIluncher/internal/anim"
 	"github.com/KAYTAY10ok/ASCIIluncher/internal/apps"
 	"github.com/KAYTAY10ok/ASCIIluncher/internal/config"
 	"github.com/KAYTAY10ok/ASCIIluncher/internal/install"
-	"github.com/KAYTAY10ok/ASCIIluncher/internal/overlay"
 )
 
 var (
@@ -69,18 +67,7 @@ func playGUI(app *apps.App, cfg config.Config, details []string) error {
 			return nil
 		}
 	}
-	cols, rows := cfg.Canvas()
-	opts := cfg.AnimOptions()
-	opts.AppName = app.Name
-	opts.Detail = details
-	opts.Subcell = true
-	logo := logoFor(app, cfg)
-	return overlay.Play(overlay.Options{
-		Cols: cols, Rows: rows, Width: cfg.Width, BG: cfg.BG(), Alpha: cfg.Alpha(),
-		Font: cfg.Font, FPS: cfg.FrameRate(),
-	}, func(c, r int, aspect float64) (*anim.Scene, error) {
-		return anim.New(c, r, aspect, logo, opts)
-	})
+	return playOverlay(app, cfg, details)
 }
 
 func playWindowsTerminal(app *apps.App, cfg config.Config, details []string) error {
