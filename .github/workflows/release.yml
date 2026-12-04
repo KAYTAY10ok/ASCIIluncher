@@ -1,0 +1,40 @@
+name: release
+
+# Publishes a GitHub release with the binaries and the one-line installers.
+# Trigger: push a tag (git tag v0.1.0 && git push origin v0.1.0), or run the
+# workflow by hand from the Actions tab with a version number.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to publish (e.g. v0.1.0)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test ./...
+      - name: build
+        env:
+          VERSION: ${{ github.event.inputs.version || github.ref_name }}
+        run: ./scripts/build-release.sh "$VERSION"
+      - name: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ github.event.inputs.version || github.ref_name }}
+        run: |
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            gh release upload "$VERSION" dist/* --clobber
+          else
+            gh release create "$VERSION" dist/* --target "$GITHUB_SHA" --title "ASCII Launcher $VERSION" --notes-file dist/NOTES.md
+          fi
