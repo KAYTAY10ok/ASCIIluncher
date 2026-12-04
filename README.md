@@ -12,6 +12,10 @@ Sur une vraie machine Windows, Edge lancé depuis son raccourci du menu Démarre
 
 ![Windows](docs/windows-edge.png)
 
+Et sur macOS (capture du test automatique, sur un Mac de GitHub Actions) :
+
+![macOS](docs/macos.png)
+
 ![Arrivée, pause doigts proches, dissolution](docs/sequence.png)
 <sub>Arrivée des mains → pause, doigts proches → dissolution (rendus de l'overlay Windows, posé sur un fond de test pour montrer la transparence).</sub>
 

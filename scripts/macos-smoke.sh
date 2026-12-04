@@ -27,13 +27,19 @@ echo "== watcher"
 "$AL" watch >smoke/watch.log 2>&1 &
 w=$!
 sleep 2
-for app in "Google Chrome" "Firefox" "Microsoft Edge"; do
-  if open -a "$app" 2>/dev/null; then echo "launched $app"; break; fi
+for app in "Firefox" "Microsoft Edge" "Google Chrome"; do
+  if [ -d "/Applications/$app.app" ]; then
+    # in the background: `open` can wait forever on a first-run dialog
+    open -a "$app" >/dev/null 2>&1 &
+    echo "launching $app"
+    break
+  fi
 done
 sleep 1.3
 screencapture -x smoke/watch.png || true
 sleep 3
 kill $w 2>/dev/null
+pkill -x firefox 2>/dev/null; pkill -x "Microsoft Edge" 2>/dev/null; pkill -x "Google Chrome" 2>/dev/null
 cat smoke/watch.log
 grep -q "animation" smoke/watch.log && echo "watcher animated the launch" || echo "WARNING: no launch animated"
 
