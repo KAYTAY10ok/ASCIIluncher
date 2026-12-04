@@ -8,6 +8,10 @@ Rien n'est une vidéo : c'est un programme (Go) qui **calcule chaque image en ca
 
 Dans un vrai terminal : [docs/terminal.mp4](docs/terminal.mp4) (`asciilauncher preview claude`, puis `vscode`, puis `brave`).
 
+Sur une vraie machine Windows, Edge lancé depuis son raccourci du menu Démarrer : l'animation joue par-dessus pendant qu'Edge s'ouvre derrière.
+
+![Windows](docs/windows-edge.png)
+
 ![Arrivée, pause doigts proches, dissolution](docs/sequence.png)
 <sub>Arrivée des mains → pause, doigts proches → dissolution (rendus de l'overlay Windows, posé sur un fond de test pour montrer la transparence).</sub>
 
@@ -150,7 +154,7 @@ Outils de vérification visuelle : `go run ./tools/overlaypreview` compose une i
 - macOS : l'animation se joue quand l'application **démarre** ; si elle tourne déjà, cliquer sur son icône du Dock la ramène simplement au premier plan, sans animation.
 - Les épingles de la barre des tâches Windows sont des raccourcis à part : si une appli épinglée démarre sans animation, désépinglez-la puis ré-épinglez-la depuis le menu Démarrer.
 - Les applis du Microsoft Store ne peuvent pas être modifiées : elles ont leur entrée jumelle dans le dossier « ASCII Launcher » du menu Démarrer.
-- La partie Windows (overlay, raccourcis, élévation) compile et passe `go vet`, mais n'a pas encore été testée sur une vraie machine Windows : merci d'ouvrir une issue avec le contenu de `asciilauncher.log` si quelque chose cloche.
+- Chaque modification est testée automatiquement sur de vraies machines Windows et macOS de GitHub Actions (fenêtre d'animation, installation, lancement d'une appli, désinstallation). Si quelque chose cloche chez vous, ouvrez une issue avec le contenu de `asciilauncher.log`.
 
 ## Crédits
 
