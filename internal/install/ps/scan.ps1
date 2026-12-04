@@ -30,12 +30,27 @@ try {
 } catch {}
 $id = [Security.Principal.WindowsIdentity]::GetCurrent()
 $elevated = ([Security.Principal.WindowsPrincipal]$id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-$result = [pscustomobject]@{
-  links = @($links); startApps = @($start); elevated = [bool]$elevated
-  executionPolicy = [string](Get-ExecutionPolicy)
-  documents = [Environment]::GetFolderPath('MyDocuments')
-  programs = [Environment]::GetFolderPath('Programs')
-  desktop = [Environment]::GetFolderPath('Desktop')
+# The JSON is assembled piece by piece: Windows PowerShell 5's ConvertTo-Json
+# gives up on large documents (maxJsonLength), and there can be thousands of
+# shortcuts.
+function J($o) {
+  if ($null -eq $o) { return 'null' }
+  return (ConvertTo-Json -InputObject $o -Depth 3 -Compress)
 }
-$json = $result | ConvertTo-Json -Depth 5 -Compress
-[IO.File]::WriteAllText($OutFile, $json, (New-Object System.Text.UTF8Encoding($false)))
+$ErrorActionPreference = 'Stop'
+try {
+  $parts = @(
+    ('"links":[' + ((@($links) | ForEach-Object { J $_ }) -join ',') + ']'),
+    ('"startApps":[' + ((@($start) | ForEach-Object { J $_ }) -join ',') + ']'),
+    ('"elevated":' + $(if ($elevated) { 'true' } else { 'false' })),
+    ('"executionPolicy":' + (J ([string](Get-ExecutionPolicy)))),
+    ('"documents":' + (J ([string][Environment]::GetFolderPath('MyDocuments')))),
+    ('"programs":' + (J ([string][Environment]::GetFolderPath('Programs')))),
+    ('"desktop":' + (J ([string][Environment]::GetFolderPath('Desktop'))))
+  )
+  $json = '{' + ($parts -join ',') + '}'
+  [IO.File]::WriteAllText($OutFile, $json, (New-Object System.Text.UTF8Encoding($false)))
+} catch {
+  [Console]::Error.WriteLine("scan: $($_.Exception.Message)")
+  exit 1
+}

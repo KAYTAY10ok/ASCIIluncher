@@ -323,11 +323,26 @@ func Play(opt Options, build Builder) error {
 		width = 0.62
 	}
 	pad, shadow := Margins(scale)
-	maxW := (int(float64(ww)*width) - 2*pad) / cols
-	maxH := (int(float64(wh)*0.86) - 2*pad - 2*shadow) / rows
-	font, cw, ch, err := pickFont(memDC, []string{opt.Font, "Cascadia Mono", "Cascadia Code", "Consolas", "Lucida Console"}, maxW, maxH)
-	if err != nil {
-		return err
+	faces := []string{opt.Font, "Cascadia Mono", "Cascadia Code", "Consolas", "Lucida Console", "Courier New"}
+	var font uintptr
+	var cw, ch int
+	var err error
+	for {
+		maxW := (int(float64(ww)*width) - 2*pad) / cols
+		maxH := (int(float64(wh)*0.86) - 2*pad - 2*shadow) / rows
+		font, cw, ch, err = pickFont(memDC, faces, maxW, maxH)
+		if err == nil {
+			break
+		}
+		// Small screen: use more of it, then fewer, larger characters.
+		if width < 0.9 {
+			width = 0.9
+			continue
+		}
+		if cols <= 60 {
+			return err
+		}
+		cols, rows = cols*4/5, max(rows*4/5, 16)
 	}
 	defer pDeleteObject.Call(font)
 	at, err := buildAtlas(memDC, font, cw, ch)

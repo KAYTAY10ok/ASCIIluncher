@@ -102,15 +102,21 @@ type opResult struct {
 // powershell runs one of the embedded scripts with -File (bypassing the
 // execution policy for this process only) and no visible window.
 func powershell(script string, args ...string) error {
+	_, err := powershellOut(script, args...)
+	return err
+}
+
+// powershellOut runs a script and also returns what it printed.
+func powershellOut(script string, args ...string) (string, error) {
 	dir, err := os.MkdirTemp("", "asciilauncher-")
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer os.RemoveAll(dir)
 	p := filepath.Join(dir, "script.ps1")
 	// UTF-8 with BOM so Windows PowerShell 5 reads accents correctly.
 	if err := os.WriteFile(p, append([]byte{0xEF, 0xBB, 0xBF}, []byte(script)...), 0o644); err != nil {
-		return err
+		return "", err
 	}
 	ps := filepath.Join(os.Getenv("SystemRoot"), `System32\WindowsPowerShell\v1.0\powershell.exe`)
 	if _, err := os.Stat(ps); err != nil {
@@ -119,10 +125,11 @@ func powershell(script string, args ...string) error {
 	cmd := exec.Command(ps, append([]string{"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", p}, args...)...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
 	out, err := cmd.CombinedOutput()
+	text := strings.TrimSpace(string(out))
 	if err != nil {
-		return fmt.Errorf("powershell: %v: %s", err, strings.TrimSpace(string(out)))
+		return text, fmt.Errorf("powershell: %v: %s", err, text)
 	}
-	return nil
+	return text, nil
 }
 
 func readJSON(path string, v any) error {
@@ -137,12 +144,16 @@ func readJSON(path string, v any) error {
 func scan() (*scanResult, error) {
 	out := filepath.Join(os.TempDir(), fmt.Sprintf("asciilauncher-scan-%d.json", os.Getpid()))
 	defer os.Remove(out)
-	if err := powershell(scanPS, "-OutFile", out); err != nil {
+	printed, err := powershellOut(scanPS, "-OutFile", out)
+	if err != nil {
 		return nil, err
 	}
 	var r scanResult
 	if err := readJSON(out, &r); err != nil {
-		return nil, err
+		if printed != "" {
+			return nil, fmt.Errorf("analyse des raccourcis: %v (%s)", err, printed)
+		}
+		return nil, fmt.Errorf("analyse des raccourcis: %v", err)
 	}
 	r.Links = unmarshalList[lnk](r.RawLinks)
 	r.StartApps = unmarshalList[startApp](r.RawStart)

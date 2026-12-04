@@ -28,8 +28,6 @@ func Play(opt Options, build Builder) error {
 		width = 0.62
 	}
 	pad, shadow := Margins(scale)
-	maxW := (int(scr.W*scale*width) - 2*pad) / cols
-	maxH := (int(scr.H*scale*0.86) - 2*pad - 2*shadow) / rows
 
 	// Font: the configured one if installed, else SF Mono, else Menlo.
 	var name string
@@ -48,18 +46,30 @@ func Play(opt Options, build Builder) error {
 	if !ok {
 		return errors.New("overlay: no monospaced font found")
 	}
-	// Largest cell that fits; the font size makes the advance a whole pixel.
+	// Largest cell that fits (the font size makes the advance a whole
+	// pixel); on a small screen use more of it, then fewer characters.
 	cw, ch, size := 0, 0, 0.0
-	for w := maxW; w >= 3; w-- {
-		s := float64(w) / fm.Adv
-		h := int(math.Ceil((fm.Asc + fm.Desc) * s))
-		if h <= maxH {
-			cw, ch, size = w, h, s
+	for cw == 0 {
+		maxW := (int(scr.W*scale*width) - 2*pad) / cols
+		maxH := (int(scr.H*scale*0.86) - 2*pad - 2*shadow) / rows
+		for w := maxW; w >= 4; w-- {
+			s := float64(w) / fm.Adv
+			h := int(math.Ceil((fm.Asc + fm.Desc) * s))
+			if h <= maxH {
+				cw, ch, size = w, h, s
+				break
+			}
+		}
+		if cw > 0 {
 			break
 		}
-	}
-	if cw == 0 {
-		return errors.New("overlay: screen too small")
+		if width < 0.9 {
+			width = 0.9
+		} else if cols > 60 {
+			cols, rows = cols*4/5, max(rows*4/5, 16)
+		} else {
+			return errors.New("overlay: screen too small")
+		}
 	}
 	baseline := fm.Desc*size + (float64(ch)-(fm.Asc+fm.Desc)*size)/2
 	glyphs, ok := macos.Atlas(name, size, cw, ch, baseline)
